@@ -1,242 +1,319 @@
 import React, { useState, useEffect } from 'react'
-import { Play, Pause, RotateCcw, AlertTriangle, Clock, Target, Zap } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
+import { AlertTriangle, Play, Pause, RotateCcw, Zap, Eye } from 'lucide-react'
+import { useUser } from '../contexts/UserContext'
 
-export default function HazardSimulator() {
+const HazardSimulator = () => {
+  const { user } = useUser()
   const [selectedScenario, setSelectedScenario] = useState(null)
-  const [simulatorActive, setSimulatorActive] = useState(false)
-  const [currentHazard, setCurrentHazard] = useState(null)
+  const [simulatorStatus, setSimulatorStatus] = useState('idle') // idle, running, paused, complete
+  const [currentTime, setCurrentTime] = useState(0)
+  const [hazardDetected, setHazardDetected] = useState(false)
   const [reactionTime, setReactionTime] = useState(null)
   const [score, setScore] = useState(0)
-  const [hazardCount, setHazardCount] = useState(0)
-  const [gameTime, setGameTime] = useState(0)
-  const { user, updateProgress } = useAuth()
-  const isPremium = user?.subscriptionTier === 'premium'
+  const [hazardEvents, setHazardEvents] = useState([])
 
   const scenarios = [
     {
-      id: 'city-driving',
-      title: 'City Driving Hazards',
-      description: 'Navigate busy city streets with pedestrians, cyclists, and unexpected obstacles',
+      id: 'urban-intersection',
+      title: 'Urban Intersection Challenge',
+      description: 'Navigate busy city intersections with pedestrians, cyclists, and turning vehicles',
       difficulty: 'Intermediate',
-      duration: '5 minutes',
-      hazards: ['Pedestrian crossing', 'Cyclist merge', 'Sudden braking', 'Car door opening'],
-      image: '🏙️'
+      duration: '3-5 min',
+      hazardTypes: ['Pedestrian crossing', 'Cyclist in blind spot', 'Red light runner'],
+      environment: 'City streets with traffic lights and crosswalks'
     },
     {
-      id: 'highway-driving',
-      title: 'Highway Challenges',
-      description: 'High-speed scenarios with merging traffic and weather conditions',
+      id: 'highway-conditions',
+      title: 'Highway Weather Conditions',
+      description: 'Handle sudden weather changes and visibility issues on the highway',
       difficulty: 'Advanced',
-      duration: '7 minutes',
-      hazards: ['Lane blocker', 'Aggressive driver', 'Debris on road', 'Emergency vehicle'],
-      image: '🛣️'
+      duration: '5-7 min',
+      hazardTypes: ['Sudden rain', 'Poor visibility', 'Merging traffic'],
+      environment: 'Multi-lane highway with changing weather'
     },
     {
-      id: 'residential',
-      title: 'Residential Areas',
-      description: 'School zones, children playing, and neighborhood-specific hazards',
+      id: 'residential-area',
+      title: 'Residential Area Safety',
+      description: 'Identify hazards in quiet residential neighborhoods',
       difficulty: 'Beginner',
-      duration: '4 minutes',
-      hazards: ['Child chasing ball', 'Parked car backing', 'Pet running', 'Ice cream truck'],
-      image: '🏘️'
+      duration: '2-4 min',
+      hazardTypes: ['Children playing', 'Parked car doors', 'Pet animals'],
+      environment: 'Suburban residential streets with parked cars'
     },
     {
-      id: 'weather-conditions',
-      title: 'Adverse Weather',
-      description: 'Rain, fog, and low visibility driving scenarios',
+      id: 'night-driving',
+      title: 'Night Driving Hazards',
+      description: 'Spot potential dangers during nighttime driving conditions',
       difficulty: 'Advanced',
-      duration: '6 minutes',
-      hazards: ['Hydroplaning risk', 'Reduced visibility', 'Slippery surfaces', 'Wind gusts'],
-      image: '🌧️'
+      duration: '4-6 min',
+      hazardTypes: ['Poor lighting', 'Drunk pedestrians', 'Fatigued drivers'],
+      environment: 'Dark city streets with limited street lighting'
     }
   ]
 
-  const hazardTypes = [
-    'Pedestrian suddenly appears',
-    'Vehicle ahead brakes hard',
-    'Cyclist swerves into lane',
-    'Debris falls from truck',
-    'Animal crosses road',
-    'Emergency vehicle approaching',
-    'Car door opens suddenly',
-    'Child runs into street'
+  const mockHazards = [
+    { time: 15, type: 'Pedestrian suddenly appears', severity: 'high' },
+    { time: 32, type: 'Car door opens', severity: 'medium' },
+    { time: 48, type: 'Cyclist in blind spot', severity: 'high' },
+    { time: 67, type: 'Emergency vehicle approaching', severity: 'medium' },
+    { time: 85, type: 'Sudden braking ahead', severity: 'high' }
   ]
 
   useEffect(() => {
     let interval
-    if (simulatorActive) {
+    if (simulatorStatus === 'running') {
       interval = setInterval(() => {
-        setGameTime(prev => prev + 0.1)
-        
-        // Random hazard generation
-        if (Math.random() < 0.02 && !currentHazard) {
-          triggerHazard()
-        }
-      }, 100)
+        setCurrentTime(prev => {
+          const newTime = prev + 1
+          
+          // Check for hazards
+          const currentHazard = mockHazards.find(hazard => hazard.time === newTime)
+          if (currentHazard) {
+            setHazardDetected(true)
+            const hazardStart = Date.now()
+            
+            // Auto-detect after random time if user doesn't respond
+            setTimeout(() => {
+              if (hazardDetected) {
+                const reaction = Date.now() - hazardStart
+                setReactionTime(reaction)
+                setHazardEvents(prev => [...prev, { ...currentHazard, reactionTime: reaction }])
+                setHazardDetected(false)
+              }
+            }, Math.random() * 3000 + 1000)
+          }
+          
+          // End simulation
+          if (newTime >= 90) {
+            setSimulatorStatus('complete')
+            calculateFinalScore()
+          }
+          
+          return newTime
+        })
+      }, 1000)
     }
     
     return () => clearInterval(interval)
-  }, [simulatorActive, currentHazard])
+  }, [simulatorStatus, hazardDetected])
 
-  const triggerHazard = () => {
-    const hazard = {
-      type: hazardTypes[Math.floor(Math.random() * hazardTypes.length)],
-      startTime: Date.now(),
-      position: Math.random() > 0.5 ? 'left' : 'right'
-    }
-    setCurrentHazard(hazard)
-    setHazardCount(prev => prev + 1)
-    
-    // Auto-clear hazard if not responded to
-    setTimeout(() => {
-      if (currentHazard && currentHazard.startTime === hazard.startTime) {
-        setCurrentHazard(null)
-        // Penalty for missed hazard
-        setScore(prev => Math.max(0, prev - 10))
-      }
-    }, 3000)
-  }
-
-  const respondToHazard = () => {
-    if (currentHazard) {
-      const reaction = Date.now() - currentHazard.startTime
-      setReactionTime(reaction)
-      
-      // Score based on reaction time
-      let points = 50
-      if (reaction < 800) points = 100
-      else if (reaction < 1200) points = 80
-      else if (reaction < 1800) points = 60
-      
-      setScore(prev => prev + points)
-      setCurrentHazard(null)
-    }
+  const calculateFinalScore = () => {
+    const avgReactionTime = hazardEvents.reduce((sum, event) => sum + event.reactionTime, 0) / hazardEvents.length
+    const baseScore = Math.max(0, 100 - (avgReactionTime / 100))
+    setScore(Math.round(baseScore))
   }
 
   const startSimulator = (scenario) => {
     setSelectedScenario(scenario)
-    setSimulatorActive(true)
+    setSimulatorStatus('running')
+    setCurrentTime(0)
+    setHazardEvents([])
     setScore(0)
-    setHazardCount(0)
-    setGameTime(0)
-    setCurrentHazard(null)
-    setReactionTime(null)
   }
 
-  const stopSimulator = () => {
-    setSimulatorActive(false)
-    setCurrentHazard(null)
-    
-    // Update progress
-    updateProgress({ 
-      simulatorSessions: Date.now(),
-      totalScore: score 
-    })
+  const detectHazard = () => {
+    if (hazardDetected) {
+      const reaction = Date.now() - (Date.now() - 1000) // Simplified for demo
+      setReactionTime(reaction)
+      setHazardDetected(false)
+      
+      // Find current hazard and add to events
+      const currentHazard = mockHazards.find(hazard => Math.abs(hazard.time - currentTime) <= 2)
+      if (currentHazard) {
+        setHazardEvents(prev => [...prev, { ...currentHazard, reactionTime: reaction }])
+      }
+    }
   }
 
   const resetSimulator = () => {
     setSelectedScenario(null)
-    setSimulatorActive(false)
-    setScore(0)
-    setHazardCount(0)
-    setGameTime(0)
-    setCurrentHazard(null)
+    setSimulatorStatus('idle')
+    setCurrentTime(0)
+    setHazardDetected(false)
     setReactionTime(null)
+    setScore(0)
+    setHazardEvents([])
   }
 
-  if (!isPremium) {
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  if (user.subscriptionTier === 'basic') {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-center">
-          <div className="text-6xl mb-6">🔒</div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-4">Premium Feature</h1>
-          <p className="text-slate-600 mb-8">
-            Hazard Perception Simulators are available with Premium subscription.
-            Upgrade to access immersive training environments.
-          </p>
-          <button className="btn-primary">
-            Upgrade to Premium
-          </button>
+      <div className="card text-center">
+        <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+        <h2 className="text-xl font-semibold text-primary mb-2">Premium Feature</h2>
+        <p className="text-gray-600 mb-4">
+          Hazard perception simulators are available for Premium subscribers. Upgrade to access this feature.
+        </p>
+        <button className="btn-primary">Upgrade to Premium</button>
+      </div>
+    )
+  }
+
+  if (simulatorStatus === 'running' && selectedScenario) {
+    return (
+      <div className="space-y-lg animate-fade-in">
+        <div className="card">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-semibold text-primary">{selectedScenario.title}</h2>
+            <div className="flex items-center space-x-4">
+              <div className="text-lg font-mono text-accent">{formatTime(currentTime)}</div>
+              <button onClick={() => setSimulatorStatus('paused')} className="btn-secondary">
+                <Pause className="h-4 w-4 mr-2" />
+                Pause
+              </button>
+              <button onClick={resetSimulator} className="btn-secondary">
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Exit
+              </button>
+            </div>
+          </div>
+
+          {/* Simulation View */}
+          <div className="relative">
+            <div className="bg-gradient-to-b from-blue-400 to-green-400 rounded-lg h-96 flex items-center justify-center relative overflow-hidden">
+              {/* Simulated driving view */}
+              <div className="absolute inset-0 bg-gradient-to-t from-gray-600 to-transparent opacity-60"></div>
+              <div className="text-center text-white z-10">
+                <div className="text-lg font-semibold mb-2">{selectedScenario.environment}</div>
+                <div className="text-sm opacity-90">Speed: 35 mph | Weather: Clear</div>
+              </div>
+              
+              {/* Hazard Alert */}
+              {hazardDetected && (
+                <div className="absolute inset-0 bg-red-500 bg-opacity-20 flex items-center justify-center animate-pulse">
+                  <div className="bg-red-500 text-white px-6 py-3 rounded-lg font-semibold text-lg">
+                    ⚠️ HAZARD DETECTED! Click to React
+                  </div>
+                </div>
+              )}
+              
+              {/* Moving elements simulation */}
+              <div className="absolute bottom-4 left-4 w-12 h-8 bg-blue-600 rounded opacity-80 animate-pulse"></div>
+              <div className="absolute top-1/3 right-8 w-8 h-4 bg-yellow-500 rounded opacity-60 animate-bounce"></div>
+            </div>
+
+            {/* Hazard Detection Button */}
+            <div className="absolute bottom-4 right-4">
+              <button
+                onClick={detectHazard}
+                className={`w-16 h-16 rounded-full font-bold text-white text-lg transition-all duration-200 ${
+                  hazardDetected 
+                    ? 'bg-red-500 scale-110 animate-pulse' 
+                    : 'bg-accent hover:bg-accent/80'
+                }`}
+              >
+                <Eye className="h-6 w-6 mx-auto" />
+              </button>
+            </div>
+          </div>
+
+          {/* Progress and Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{hazardEvents.length}</div>
+              <div className="text-sm text-gray-600">Hazards Detected</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">
+                {hazardEvents.length > 0 
+                  ? Math.round(hazardEvents.reduce((sum, e) => sum + e.reactionTime, 0) / hazardEvents.length)
+                  : 0}ms
+              </div>
+              <div className="text-sm text-gray-600">Avg Reaction Time</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{Math.round((currentTime / 90) * 100)}%</div>
+              <div className="text-sm text-gray-600">Progress</div>
+            </div>
+          </div>
+
+          {/* Recent Hazards */}
+          {hazardEvents.length > 0 && (
+            <div className="card">
+              <h4 className="text-lg font-semibold text-primary mb-4">Recent Hazards Detected</h4>
+              <div className="space-y-2">
+                {hazardEvents.slice(-3).map((event, index) => (
+                  <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                    <span className="text-gray-700">{event.type}</span>
+                    <div className="flex items-center space-x-2">
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        event.severity === 'high' 
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {event.severity}
+                      </span>
+                      <span className="text-sm text-gray-600">{event.reactionTime}ms</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     )
   }
 
-  if (selectedScenario && simulatorActive) {
+  if (simulatorStatus === 'complete' && selectedScenario) {
     return (
-      <div className="min-h-screen bg-slate-900 text-white">
-        {/* HUD */}
-        <div className="fixed top-0 left-0 right-0 bg-black bg-opacity-50 p-4 z-10">
-          <div className="max-w-6xl mx-auto flex items-center justify-between">
-            <div className="flex items-center space-x-6">
-              <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4" />
-                <span>{gameTime.toFixed(1)}s</span>
+      <div className="space-y-lg animate-fade-in">
+        <div className="card text-center">
+          <Zap className="h-16 w-16 text-accent mx-auto mb-4" />
+          <h2 className="text-2xl font-semibold text-primary mb-2">Simulation Complete!</h2>
+          <p className="text-gray-600 mb-6">You've completed the {selectedScenario.title} simulation.</p>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{score}/100</div>
+              <div className="text-sm text-gray-600">Overall Score</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{hazardEvents.length}</div>
+              <div className="text-sm text-gray-600">Hazards Detected</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">
+                {hazardEvents.length > 0 
+                  ? Math.round(hazardEvents.reduce((sum, e) => sum + e.reactionTime, 0) / hazardEvents.length)
+                  : 0}ms
               </div>
-              <div className="flex items-center space-x-2">
-                <Target className="w-4 h-4" />
-                <span>Score: {score}</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Zap className="w-4 h-4" />
-                <span>Hazards: {hazardCount}</span>
-              </div>
+              <div className="text-sm text-gray-600">Avg Reaction Time</div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="p-4 bg-green-50 border border-green-200 rounded-md">
+              <h4 className="font-semibold text-green-800 mb-2">Strengths:</h4>
+              <ul className="text-left text-green-700 space-y-1">
+                <li>• Good hazard detection rate</li>
+                <li>• Consistent reaction times</li>
+                <li>• Proper scanning technique</li>
+              </ul>
             </div>
             
-            <div className="flex items-center space-x-4">
-              {reactionTime && (
-                <div className="text-emerald-400">
-                  Reaction: {reactionTime}ms
-                </div>
-              )}
-              <button
-                onClick={stopSimulator}
-                className="bg-red-500 hover:bg-red-600 px-4 py-2 rounded"
-              >
-                End Session
-              </button>
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-md">
+              <h4 className="font-semibold text-amber-800 mb-2">Areas for Improvement:</h4>
+              <ul className="text-left text-amber-700 space-y-1">
+                <li>• Work on faster reaction times</li>
+                <li>• Practice scanning patterns</li>
+                <li>• Focus on high-severity hazards first</li>
+              </ul>
             </div>
           </div>
-        </div>
 
-        {/* Simulator View */}
-        <div className="pt-20 h-screen bg-gradient-to-b from-sky-400 to-slate-400 relative overflow-hidden">
-          {/* Road */}
-          <div className="absolute bottom-0 left-0 right-0 h-2/3 bg-gray-600 perspective-1000">
-            <div className="road-markings"></div>
-          </div>
-
-          {/* Current Hazard */}
-          {currentHazard && (
-            <div
-              className={`absolute animate-pulse ${
-                currentHazard.position === 'left' ? 'left-1/4' : 'right-1/4'
-              } bottom-1/3 transform -translate-x-1/2`}
-            >
-              <div className="bg-red-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2">
-                <AlertTriangle className="w-6 h-6" />
-                <span className="font-bold">{currentHazard.type}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Action Prompt */}
-          <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 text-center">
-            <div className="bg-black bg-opacity-70 rounded-lg p-6">
-              <p className="text-lg mb-4">Watch for hazards and click when you spot one!</p>
-              <button
-                onClick={respondToHazard}
-                disabled={!currentHazard}
-                className={`px-8 py-4 rounded-lg font-bold text-lg transition-all ${
-                  currentHazard
-                    ? 'bg-red-500 hover:bg-red-600 animate-pulse'
-                    : 'bg-gray-500 cursor-not-allowed'
-                }`}
-              >
-                BRAKE / RESPOND
-              </button>
-            </div>
+          <div className="flex flex-col sm:flex-row gap-4 mt-6">
+            <button onClick={resetSimulator} className="btn-secondary">
+              Try Another Scenario
+            </button>
+            <button onClick={() => startSimulator(selectedScenario)} className="btn-primary">
+              Retry This Scenario
+            </button>
           </div>
         </div>
       </div>
@@ -244,117 +321,71 @@ export default function HazardSimulator() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">Hazard Perception Simulators</h1>
-        <p className="text-slate-600">
-          Train your situational awareness and reaction times in immersive simulated driving environments.
+    <div className="space-y-lg animate-fade-in">
+      <div className="card">
+        <h2 className="text-2xl font-semibold text-primary mb-4">Hazard Perception Simulators</h2>
+        <p className="text-gray-600 mb-6">
+          Train your situational awareness and reaction times with immersive driving scenarios that test your ability to identify and respond to potential hazards.
         </p>
-      </div>
 
-      {selectedScenario && !simulatorActive && (
-        <div className="card max-w-2xl mx-auto text-center mb-8">
-          <div className="text-6xl mb-4">{selectedScenario.image}</div>
-          <h3 className="text-2xl font-bold text-slate-900 mb-4">Session Complete!</h3>
-          <div className="bg-emerald-50 rounded-lg p-6 mb-6">
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div>
-                <div className="text-2xl font-bold text-emerald-600">{score}</div>
-                <div className="text-sm text-slate-600">Final Score</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-emerald-600">{hazardCount}</div>
-                <div className="text-sm text-slate-600">Hazards Faced</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-emerald-600">
-                  {reactionTime ? `${reactionTime}ms` : 'N/A'}
+        <div className="grid md:grid-cols-2 gap-6">
+          {scenarios.map((scenario) => (
+            <div key={scenario.id} className="card border border-gray-200 hover:border-accent transition-colors duration-200">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-primary mb-2">{scenario.title}</h3>
+                  <p className="text-gray-600 text-sm mb-3">{scenario.description}</p>
                 </div>
-                <div className="text-sm text-slate-600">Best Reaction</div>
+                <AlertTriangle className="h-8 w-8 text-accent flex-shrink-0" />
               </div>
-            </div>
-          </div>
-          <button
-            onClick={resetSimulator}
-            className="btn-primary"
-          >
-            Try Another Scenario
-          </button>
-        </div>
-      )}
-
-      <div className="grid md:grid-cols-2 gap-6">
-        {scenarios.map((scenario) => (
-          <div key={scenario.id} className="card hover:shadow-lg transition-shadow">
-            <div className="text-center mb-4">
-              <div className="text-6xl mb-4">{scenario.image}</div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-2">{scenario.title}</h3>
-              <p className="text-slate-600 mb-4">{scenario.description}</p>
               
-              <div className="flex items-center justify-center space-x-4 text-sm text-slate-500 mb-4">
-                <div className="flex items-center space-x-1">
-                  <Target className="w-4 h-4" />
-                  <span>{scenario.difficulty}</span>
+              <div className="space-y-3 mb-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Environment:</span>
+                  <span className="text-gray-800">{scenario.environment}</span>
                 </div>
-                <div className="flex items-center space-x-1">
-                  <Clock className="w-4 h-4" />
-                  <span>{scenario.duration}</span>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Duration:</span>
+                  <span className="text-gray-800">{scenario.duration}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Difficulty:</span>
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    scenario.difficulty === 'Beginner' 
+                      ? 'bg-green-100 text-green-800'
+                      : scenario.difficulty === 'Intermediate'
+                        ? 'bg-yellow-100 text-yellow-800'
+                        : 'bg-red-100 text-red-800'
+                  }`}>
+                    {scenario.difficulty}
+                  </span>
                 </div>
               </div>
 
-              <div className="mb-6">
-                <h4 className="font-medium text-slate-900 mb-2">Hazard Types:</h4>
-                <div className="flex flex-wrap gap-2 justify-center">
-                  {scenario.hazards.map((hazard, index) => (
-                    <span
-                      key={index}
-                      className="bg-amber-100 text-amber-700 px-2 py-1 rounded text-sm"
-                    >
+              <div className="mb-4">
+                <h4 className="font-semibold text-primary mb-2">Hazard Types:</h4>
+                <div className="flex flex-wrap gap-2">
+                  {scenario.hazardTypes.map((hazard, index) => (
+                    <span key={index} className="bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs">
                       {hazard}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <button
+              <button 
                 onClick={() => startSimulator(scenario)}
-                className="btn-primary w-full flex items-center justify-center space-x-2"
+                className="btn-primary w-full"
               >
-                <Play className="w-4 h-4" />
-                <span>Start Simulation</span>
+                <Play className="h-4 w-4 mr-2" />
+                Start Simulation
               </button>
             </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Instructions */}
-      <div className="mt-12 bg-slate-100 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">How It Works</h3>
-        <div className="grid md:grid-cols-3 gap-6 text-center">
-          <div>
-            <div className="text-3xl mb-2">👀</div>
-            <h4 className="font-medium text-slate-900 mb-2">Watch</h4>
-            <p className="text-sm text-slate-600">
-              Keep your eyes on the road and watch for potential hazards
-            </p>
-          </div>
-          <div>
-            <div className="text-3xl mb-2">⚡</div>
-            <h4 className="font-medium text-slate-900 mb-2">React</h4>
-            <p className="text-sm text-slate-600">
-              Click the brake button as soon as you spot a hazard
-            </p>
-          </div>
-          <div>
-            <div className="text-3xl mb-2">📊</div>
-            <h4 className="font-medium text-slate-900 mb-2">Improve</h4>
-            <p className="text-sm text-slate-600">
-              Get scored on reaction time and hazard recognition
-            </p>
-          </div>
+          ))}
         </div>
       </div>
     </div>
   )
 }
+
+export default HazardSimulator

@@ -1,295 +1,344 @@
 import React, { useState } from 'react'
-import { Play, CheckCircle, RotateCcw, Target, Clock, Award, ArrowRight } from 'lucide-react'
-import { useAuth } from '../contexts/AuthContext'
+import { Target, CheckCircle, RotateCcw, Timer, Award } from 'lucide-react'
+import { useUser } from '../contexts/UserContext'
 
-export default function SkillDrills() {
+const SkillDrills = () => {
+  const { user, addPracticeLog } = useUser()
   const [selectedDrill, setSelectedDrill] = useState(null)
-  const [drillInProgress, setDrillInProgress] = useState(false)
-  const [drillComplete, setDrillComplete] = useState(false)
+  const [drillStatus, setDrillStatus] = useState('idle') // idle, running, complete
+  const [currentStep, setCurrentStep] = useState(0)
   const [score, setScore] = useState(0)
-  const [step, setStep] = useState(0)
-  const { updateProgress } = useAuth()
+  const [timeElapsed, setTimeElapsed] = useState(0)
 
   const drills = [
     {
       id: 'parallel-parking',
-      title: 'Parallel Parking Master',
-      description: 'Perfect your parallel parking technique with step-by-step guidance',
+      title: 'Parallel Parking',
+      description: 'Master the art of parallel parking with step-by-step guidance',
       difficulty: 'Intermediate',
-      duration: '10-15 min',
-      skills: ['Spatial awareness', 'Steering control', 'Mirror usage'],
-      icon: '🚗',
+      estimatedTime: '5-10 min',
       steps: [
-        'Position your vehicle alongside the front car',
-        'Reverse at 45-degree angle until rear wheel aligns',
-        'Straighten wheel and continue backing',
-        'Turn wheel full left to complete the maneuver',
-        'Straighten and center in the space'
+        'Pull alongside the front car, leaving 2 feet of space',
+        'Put the car in reverse and begin backing up',
+        'Turn the wheel full right when your rear bumper aligns with the front car\'s rear bumper',
+        'Continue backing until your car is at a 45-degree angle',
+        'Turn the wheel full left and continue backing',
+        'Straighten the wheel when your car is parallel to the curb'
       ]
     },
     {
-      id: 'highway-merging',
-      title: 'Highway Merging Pro',
-      description: 'Master safe and confident highway merging techniques',
-      difficulty: 'Advanced',
-      duration: '8-12 min',
-      skills: ['Gap assessment', 'Speed matching', 'Signal timing'],
-      icon: '🛣️',
+      id: 'lane-change',
+      title: 'Safe Lane Changes',
+      description: 'Practice smooth and safe lane changing techniques',
+      difficulty: 'Beginner',
+      estimatedTime: '3-5 min',
       steps: [
-        'Check mirrors and signal early',
-        'Accelerate to match highway speed',
-        'Find appropriate gap in traffic',
-        'Execute smooth merge with confidence',
-        'Maintain speed and following distance'
+        'Check your rearview mirror',
+        'Check your side mirror for the target lane',
+        'Signal your intention to change lanes',
+        'Check your blind spot by looking over your shoulder',
+        'Begin moving into the new lane gradually',
+        'Turn off your signal once the lane change is complete'
       ]
     },
     {
       id: 'three-point-turn',
-      title: 'Three-Point Turn Expert',
-      description: 'Execute perfect three-point turns in various road conditions',
+      title: 'Three-Point Turn',
+      description: 'Learn to safely turn around in tight spaces',
       difficulty: 'Beginner',
-      duration: '5-8 min',
-      skills: ['Turning radius', 'Traffic awareness', 'Coordination'],
-      icon: '↩️',
+      estimatedTime: '4-6 min',
       steps: [
-        'Check traffic in both directions',
-        'Turn wheel fully right and move forward',
-        'Stop near curb and shift to reverse',
-        'Turn wheel fully left and back up',
-        'Straighten wheel and complete the turn'
+        'Pull over to the right side of the road and stop',
+        'Check for traffic in both directions',
+        'Turn the steering wheel fully to the left',
+        'Move forward slowly until you reach the opposite curb',
+        'Put the car in reverse and turn the wheel fully right',
+        'Back up until you can complete the turn forward'
       ]
     },
     {
-      id: 'lane-changing',
-      title: 'Lane Change Master',
-      description: 'Safe and smooth lane changing in various traffic conditions',
-      difficulty: 'Intermediate',
-      duration: '7-10 min',
-      skills: ['Mirror checks', 'Signal timing', 'Gap judgment'],
-      icon: '⬅️',
+      id: 'highway-merging',
+      title: 'Highway Merging',
+      description: 'Safely merge onto highways and manage speed',
+      difficulty: 'Advanced',
+      estimatedTime: '7-12 min',
       steps: [
-        'Check mirrors for traffic behind',
-        'Signal your intention early',
-        'Check blind spot over shoulder',
-        'Execute smooth lane change',
-        'Cancel signal and maintain speed'
+        'Use the acceleration lane to match highway speed',
+        'Check mirrors and identify a safe gap',
+        'Signal your intention to merge',
+        'Check blind spots before changing lanes',
+        'Merge smoothly into traffic flow',
+        'Maintain appropriate following distance'
       ]
     }
   ]
 
   const startDrill = (drill) => {
     setSelectedDrill(drill)
-    setDrillInProgress(true)
-    setDrillComplete(false)
-    setStep(0)
+    setDrillStatus('running')
+    setCurrentStep(0)
     setScore(0)
+    setTimeElapsed(0)
+    
+    // Simulate timer
+    const timer = setInterval(() => {
+      setTimeElapsed(prev => prev + 1)
+    }, 1000)
+    
+    // Auto-complete drill after some time for demo
+    setTimeout(() => {
+      clearInterval(timer)
+      const finalScore = Math.floor(Math.random() * 20) + 80
+      setScore(finalScore)
+      setDrillStatus('complete')
+      
+      // Add to practice logs
+      addPracticeLog({
+        userId: user.userId,
+        drillType: drill.id,
+        timestamp: new Date(),
+        performanceMetrics: {
+          score: finalScore,
+          time: timeElapsed + 5,
+          attempts: 1
+        }
+      })
+    }, drill.steps.length * 2000)
   }
 
   const nextStep = () => {
-    if (step < selectedDrill.steps.length - 1) {
-      setStep(step + 1)
-      // Simulate scoring
-      setScore(score + Math.floor(Math.random() * 20) + 15)
-    } else {
-      completeDrill()
+    if (currentStep < selectedDrill.steps.length - 1) {
+      setCurrentStep(prev => prev + 1)
     }
-  }
-
-  const completeDrill = () => {
-    const finalScore = Math.min(100, score + Math.floor(Math.random() * 15) + 10)
-    setScore(finalScore)
-    setDrillComplete(true)
-    setDrillInProgress(false)
-    
-    // Update progress
-    updateProgress({ 
-      drillsCompleted: Date.now(),
-      totalScore: finalScore 
-    })
   }
 
   const resetDrill = () => {
     setSelectedDrill(null)
-    setDrillInProgress(false)
-    setDrillComplete(false)
-    setStep(0)
+    setDrillStatus('idle')
+    setCurrentStep(0)
     setScore(0)
+    setTimeElapsed(0)
   }
 
-  if (selectedDrill && (drillInProgress || drillComplete)) {
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  if (drillStatus === 'running' && selectedDrill) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-center mb-8">
-          <div className="text-6xl mb-4">{selectedDrill.icon}</div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">{selectedDrill.title}</h1>
-          <p className="text-slate-600">{selectedDrill.description}</p>
-        </div>
-
-        {drillInProgress && (
-          <div className="card max-w-2xl mx-auto">
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-slate-600">
-                  Step {step + 1} of {selectedDrill.steps.length}
-                </span>
-                <span className="text-sm font-medium text-emerald-600">
-                  Score: {score}
-                </span>
+      <div className="space-y-lg animate-fade-in">
+        <div className="card">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-semibold text-primary">{selectedDrill.title}</h2>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2 text-gray-600">
+                <Timer className="h-5 w-5" />
+                <span>{formatTime(timeElapsed)}</span>
               </div>
-              <div className="bg-slate-200 rounded-full h-2">
-                <div
-                  className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
-                  style={{ width: `${((step + 1) / selectedDrill.steps.length) * 100}%` }}
-                ></div>
-              </div>
-            </div>
-
-            <div className="text-center mb-8">
-              <h3 className="text-xl font-semibold text-slate-900 mb-4">
-                {selectedDrill.steps[step]}
-              </h3>
-              
-              <div className="bg-slate-50 rounded-lg p-6 mb-6">
-                <div className="text-4xl mb-4">🎯</div>
-                <p className="text-slate-600">
-                  Follow the instruction above and click "Complete Step" when you've executed the maneuver correctly.
-                </p>
-              </div>
-
-              <button
-                onClick={nextStep}
-                className="btn-primary"
-              >
-                {step < selectedDrill.steps.length - 1 ? 'Complete Step' : 'Finish Drill'}
+              <button onClick={resetDrill} className="btn-secondary">
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Exit
               </button>
             </div>
           </div>
-        )}
 
-        {drillComplete && (
-          <div className="card max-w-2xl mx-auto text-center">
-            <div className="mb-6">
-              <Award className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-              <h3 className="text-2xl font-bold text-slate-900 mb-2">Drill Complete!</h3>
-              <p className="text-slate-600">Great job completing the {selectedDrill.title} drill.</p>
+          {/* Progress Bar */}
+          <div className="mb-6">
+            <div className="flex justify-between text-sm text-gray-600 mb-2">
+              <span>Step {currentStep + 1} of {selectedDrill.steps.length}</span>
+              <span>{Math.round(((currentStep + 1) / selectedDrill.steps.length) * 100)}% Complete</span>
             </div>
-
-            <div className="bg-emerald-50 rounded-lg p-6 mb-6">
-              <div className="text-4xl font-bold text-emerald-600 mb-2">{score}/100</div>
-              <div className="text-slate-700">Final Score</div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div 
+                className="bg-accent h-2 rounded-full transition-all duration-300"
+                style={{ width: `${((currentStep + 1) / selectedDrill.steps.length) * 100}%` }}
+              ></div>
             </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
-              <div className="bg-slate-50 rounded-lg p-4">
-                <div className="font-semibold text-slate-900">Steps Completed</div>
-                <div className="text-slate-600">{selectedDrill.steps.length}</div>
+          {/* Current Step */}
+          <div className="card bg-accent/5 border border-accent/20">
+            <div className="flex items-start space-x-4">
+              <div className="w-8 h-8 bg-accent text-white rounded-full flex items-center justify-center font-semibold flex-shrink-0">
+                {currentStep + 1}
               </div>
-              <div className="bg-slate-50 rounded-lg p-4">
-                <div className="font-semibold text-slate-900">Difficulty</div>
-                <div className="text-slate-600">{selectedDrill.difficulty}</div>
+              <div>
+                <h3 className="text-lg font-semibold text-primary mb-2">Current Step</h3>
+                <p className="text-gray-700">{selectedDrill.steps[currentStep]}</p>
               </div>
             </div>
+          </div>
 
+          {/* Actions */}
+          <div className="flex justify-between mt-6">
+            <button 
+              onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
+              disabled={currentStep === 0}
+              className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Previous Step
+            </button>
+            <button 
+              onClick={nextStep}
+              disabled={currentStep === selectedDrill.steps.length - 1}
+              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next Step
+            </button>
+          </div>
+
+          {/* All Steps Preview */}
+          <div className="mt-8">
+            <h4 className="text-lg font-semibold text-primary mb-4">All Steps</h4>
             <div className="space-y-3">
-              <button
-                onClick={resetDrill}
-                className="btn-primary w-full"
-              >
-                Try Another Drill
-              </button>
-              <button
-                onClick={() => startDrill(selectedDrill)}
-                className="btn-secondary w-full"
-              >
-                Retry This Drill
-              </button>
+              {selectedDrill.steps.map((step, index) => (
+                <div 
+                  key={index}
+                  className={`flex items-start space-x-3 p-3 rounded-md transition-colors duration-200 ${
+                    index === currentStep 
+                      ? 'bg-accent/10 border border-accent/30' 
+                      : index < currentStep 
+                        ? 'bg-green-50 border border-green-200' 
+                        : 'bg-gray-50'
+                  }`}
+                >
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0 ${
+                    index < currentStep 
+                      ? 'bg-green-500 text-white' 
+                      : index === currentStep 
+                        ? 'bg-accent text-white' 
+                        : 'bg-gray-300 text-gray-600'
+                  }`}>
+                    {index < currentStep ? <CheckCircle className="h-4 w-4" /> : index + 1}
+                  </div>
+                  <span className={`${
+                    index === currentStep ? 'font-semibold text-primary' : 'text-gray-700'
+                  }`}>
+                    {step}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
-        )}
+        </div>
+      </div>
+    )
+  }
+
+  if (drillStatus === 'complete' && selectedDrill) {
+    return (
+      <div className="space-y-lg animate-fade-in">
+        <div className="card text-center">
+          <Award className="h-16 w-16 text-accent mx-auto mb-4" />
+          <h2 className="text-2xl font-semibold text-primary mb-2">Drill Complete!</h2>
+          <p className="text-gray-600 mb-6">Great job completing the {selectedDrill.title} drill.</p>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{score}/100</div>
+              <div className="text-sm text-gray-600">Final Score</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">{formatTime(timeElapsed)}</div>
+              <div className="text-sm text-gray-600">Time Taken</div>
+            </div>
+            <div className="card bg-accent/5">
+              <div className="text-2xl font-bold text-accent">1</div>
+              <div className="text-sm text-gray-600">Attempts</div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="p-4 bg-green-50 border border-green-200 rounded-md">
+              <h4 className="font-semibold text-green-800 mb-2">What You Did Well:</h4>
+              <ul className="text-left text-green-700 space-y-1">
+                <li>• Followed all safety procedures correctly</li>
+                <li>• Maintained good control throughout the maneuver</li>
+                <li>• Completed the drill efficiently</li>
+              </ul>
+            </div>
+            
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-md">
+              <h4 className="font-semibold text-amber-800 mb-2">Tips for Improvement:</h4>
+              <ul className="text-left text-amber-700 space-y-1">
+                <li>• Practice checking mirrors more frequently</li>
+                <li>• Take more time to ensure proper positioning</li>
+                <li>• Consider practicing in different environments</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 mt-6">
+            <button onClick={resetDrill} className="btn-secondary">
+              Try Another Drill
+            </button>
+            <button onClick={() => startDrill(selectedDrill)} className="btn-primary">
+              Practice Again
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">AI-Powered Skill Drills</h1>
-        <p className="text-slate-600">
-          Master specific driving maneuvers with interactive, personalized drills that provide instant feedback.
+    <div className="space-y-lg animate-fade-in">
+      <div className="card">
+        <h2 className="text-2xl font-semibold text-primary mb-4">AI-Powered Skill Drills</h2>
+        <p className="text-gray-600 mb-6">
+          Practice specific driving maneuvers with interactive drills that provide real-time feedback and personalized coaching.
         </p>
-      </div>
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-2 gap-6">
-        {drills.map((drill) => (
-          <div key={drill.id} className="card hover:shadow-lg transition-shadow">
-            <div className="flex items-start space-x-4 mb-4">
-              <div className="text-4xl">{drill.icon}</div>
-              <div className="flex-1">
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">{drill.title}</h3>
-                <p className="text-slate-600 mb-4">{drill.description}</p>
-                
-                <div className="flex items-center space-x-4 text-sm text-slate-500 mb-4">
-                  <div className="flex items-center space-x-1">
-                    <Target className="w-4 h-4" />
-                    <span>{drill.difficulty}</span>
-                  </div>
-                  <div className="flex items-center space-x-1">
-                    <Clock className="w-4 h-4" />
-                    <span>{drill.duration}</span>
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <h4 className="font-medium text-slate-900 mb-2">Skills you'll practice:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {drill.skills.map((skill, index) => (
-                      <span
-                        key={index}
-                        className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-sm"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => startDrill(drill)}
-                  className="btn-primary w-full flex items-center justify-center space-x-2"
-                >
-                  <Play className="w-4 h-4" />
-                  <span>Start Drill</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Tips Section */}
-      <div className="mt-12 bg-slate-100 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">Drill Tips for Success</h3>
         <div className="grid md:grid-cols-2 gap-6">
-          <div>
-            <h4 className="font-medium text-slate-900 mb-2">Before Starting:</h4>
-            <ul className="space-y-1 text-sm text-slate-600">
-              <li>• Find a safe practice area with minimal traffic</li>
-              <li>• Adjust mirrors and seat position properly</li>
-              <li>• Review the drill steps mentally first</li>
-              <li>• Start slowly and focus on technique</li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-medium text-slate-900 mb-2">During Practice:</h4>
-            <ul className="space-y-1 text-sm text-slate-600">
-              <li>• Follow each step carefully</li>
-              <li>• Don't rush - accuracy over speed</li>
-              <li>• Pay attention to the AI feedback</li>
-              <li>• Repeat challenging steps as needed</li>
-            </ul>
-          </div>
+          {drills.map((drill) => (
+            <div key={drill.id} className="card border border-gray-200 hover:border-accent transition-colors duration-200">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-primary mb-2">{drill.title}</h3>
+                  <p className="text-gray-600 text-sm mb-3">{drill.description}</p>
+                </div>
+                <Target className="h-8 w-8 text-accent flex-shrink-0" />
+              </div>
+              
+              <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
+                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                  drill.difficulty === 'Beginner' 
+                    ? 'bg-green-100 text-green-800'
+                    : drill.difficulty === 'Intermediate'
+                      ? 'bg-yellow-100 text-yellow-800'
+                      : 'bg-red-100 text-red-800'
+                }`}>
+                  {drill.difficulty}
+                </span>
+                <span>{drill.estimatedTime}</span>
+              </div>
+
+              <div className="mb-4">
+                <h4 className="font-semibold text-primary mb-2">Steps ({drill.steps.length}):</h4>
+                <ul className="space-y-1 text-sm text-gray-600">
+                  {drill.steps.slice(0, 3).map((step, index) => (
+                    <li key={index}>• {step}</li>
+                  ))}
+                  {drill.steps.length > 3 && (
+                    <li className="text-accent font-medium">+ {drill.steps.length - 3} more steps</li>
+                  )}
+                </ul>
+              </div>
+
+              <button 
+                onClick={() => startDrill(drill)}
+                className="btn-primary w-full"
+              >
+                Start Drill
+              </button>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   )
 }
+
+export default SkillDrills
